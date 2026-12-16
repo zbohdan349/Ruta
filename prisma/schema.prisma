@@ -1,0 +1,449 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  WAITER
+}
+
+enum VisitStatus {
+  PENDING
+  OPEN
+  CLOSED
+  VOID
+}
+
+enum VisitWaiterAction {
+  ADDED
+  REMOVED
+  LEAD_SET
+}
+
+enum OrderSource {
+  QR
+  STAFF
+}
+
+enum OrderStatus {
+  NEW
+  ACCEPTED
+  READY
+  SERVED
+  CANCELLED
+}
+
+enum ServiceRequestType {
+  CALL_WAITER
+  REQUEST_BILL
+}
+
+enum ServiceRequestStatus {
+  OPEN
+  RESOLVED
+}
+
+// Reason for a waiter call (CALL_WAITER only).
+enum ServiceRequestReason {
+  NEED_HELP
+  WATER
+  NAPKINS
+}
+
+// Guest's payment preference when requesting the bill (REQUEST_BILL only).
+// Not to be confused with PaymentMethod: the payment itself is always a test one in the MVP.
+enum BillPaymentPreference {
+  CASH
+  CARD
+}
+
+// The 14 main EU allergens.
+enum Allergen {
+  GLUTEN
+  CRUSTACEANS
+  EGGS
+  FISH
+  PEANUTS
+  SOY
+  MILK
+  TREE_NUTS
+  CELERY
+  MUSTARD
+  SESAME
+  SULPHITES
+  LUPIN
+  MOLLUSCS
+}
+
+enum DietaryTag {
+  VEGETARIAN
+  VEGAN
+  SPICY
+}
+
+enum PaymentStatus {
+  SUCCEEDED
+}
+
+enum PaymentMethod {
+  TEST
+}
+
+// ---------- Staff and Better Auth ----------
+
+model StaffUser {
+  id              String   @id @default(uuid()) @db.Uuid
+  name            String
+  username        String   @unique
+  displayUsername String?
+  email           String   @unique
+  emailVerified   Boolean  @default(false)
+  image           String?
+  role            Role     @default(WAITER)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  sessions Session[]
+  accounts Account[]
+
+  assignments        TableWaiterAssignment[]     @relation("AssignmentWaiter")
+  assignmentsMade    TableWaiterAssignment[]     @relation("AssignmentAssigner")
+  ledVisits          Visit[]                     @relation("VisitLead")
+  openedVisits       Visit[]                     @relation("VisitOpener")
+  closedVisits       Visit[]                     @relation("VisitCloser")
+  visitWaiters       VisitWaiter[]               @relation("VisitWaiterUser")
+  visitWaitersAdded  VisitWaiter[]               @relation("VisitWaiterAssigner")
+  visitWaiterEvents  VisitWaiterEvent[]          @relation("VisitEventWaiter")
+  visitWaiterChanges VisitWaiterEvent[]          @relation("VisitEventChanger")
+  ordersCreated      Order[]                     @relation("OrderCreator")
+  ordersCancelled    Order[]                     @relation("OrderCanceller")
+  orderStatusEvents  OrderStatusEvent[]
+  resolvedRequests   ServiceRequest[]
+  payments           Payment[]
+  availabilityEvents MenuItemAvailabilityEvent[]
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  token     String    @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  user      StaffUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id @default(uuid()) @db.Uuid
+  userId                String    @db.Uuid
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  StaffUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(uuid()) @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+// ---------- Dining room and tables ----------
+
+model DiningArea {
+  id        String        @id @default(uuid()) @db.Uuid
+  name      String        @unique
+  sortOrder Int           @default(0)
+  isActive  Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  tables    DiningTable[]
+}
+
+model DiningTable {
+  id        String   @id @default(uuid()) @db.Uuid
+  areaId    String   @db.Uuid
+  label     String
+  seats     Int
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  area        DiningArea              @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  assignments TableWaiterAssignment[]
+  qr          TableQrCredential?
+  visits      Visit[]
+  requests    ServiceRequest[]
+
+  @@unique([areaId, label])
+}
+
+model TableWaiterAssignment {
+  tableId      String   @db.Uuid
+  waiterId     String   @db.Uuid
+  assignedById String   @db.Uuid
+  createdAt    DateTime @default(now())
+
+  table      DiningTable @relation(fields: [tableId], references: [id], onDelete: Restrict)
+  waiter     StaffUser   @relation("AssignmentWaiter", fields: [waiterId], references: [id], onDelete: Restrict)
+  assignedBy StaffUser   @relation("AssignmentAssigner", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@id([tableId, waiterId])
+  @@index([waiterId, tableId])
+}
+
+model TableQrCredential {
+  id        String   @id @default(uuid()) @db.Uuid
+  tableId   String   @unique @db.Uuid
+  token     String   @unique
+  rotatedAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  table DiningTable @relation(fields: [tableId], references: [id], onDelete: Restrict)
+}
+
+// ---------- Menu ----------
+
+model MenuCategory {
+  id            String     @id @default(uuid()) @db.Uuid
+  name          String
+  nameEn        String?
+  description   String?
+  descriptionEn String?
+  sortOrder     Int        @default(0)
+  isActive      Boolean    @default(true)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  items         MenuItem[]
+}
+
+model MenuItem {
+  id                    String       @id @default(uuid()) @db.Uuid
+  categoryId            String       @db.Uuid
+  name                  String
+  nameEn                String?
+  description           String?
+  descriptionEn         String?
+  portionLabel          String?
+  priceKop              Int
+  imageUrl              String?
+  isAvailable           Boolean      @default(true)
+  sortOrder             Int          @default(0)
+  // Allergens and tags. An empty array without allergenInfoConfirmed means "data not provided",
+  // not "no allergens"; the guest sees a matching label.
+  allergens             Allergen[]   @default([])
+  dietaryTags           DietaryTag[] @default([])
+  allergenInfoConfirmed Boolean      @default(false)
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  category           MenuCategory                @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  orderItems         OrderItem[]
+  availabilityEvents MenuItemAvailabilityEvent[]
+}
+
+// Immutable log of quick availability toggles (the "stop list"). The current state is MenuItem.isAvailable.
+model MenuItemAvailabilityEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  menuItemId  String   @db.Uuid
+  isAvailable Boolean
+  changedById String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  menuItem  MenuItem  @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+  changedBy StaffUser @relation(fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([menuItemId, createdAt])
+}
+
+// ---------- Visits ----------
+
+model Visit {
+  id           String      @id @default(uuid()) @db.Uuid
+  tableId      String      @db.Uuid
+  status       VisitStatus
+  leadWaiterId String?     @db.Uuid
+  openedAt     DateTime?
+  openedById   String?     @db.Uuid
+  closedAt     DateTime?
+  closedById   String?     @db.Uuid
+  voidReason   String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  table      DiningTable        @relation(fields: [tableId], references: [id], onDelete: Restrict)
+  leadWaiter StaffUser?         @relation("VisitLead", fields: [leadWaiterId], references: [id], onDelete: Restrict)
+  openedBy   StaffUser?         @relation("VisitOpener", fields: [openedById], references: [id], onDelete: Restrict)
+  closedBy   StaffUser?         @relation("VisitCloser", fields: [closedById], references: [id], onDelete: Restrict)
+  waiters    VisitWaiter[]
+  events     VisitWaiterEvent[]
+  orders     Order[]
+  requests   ServiceRequest[]
+  payment    Payment?
+  // The partial unique index "one PENDING/OPEN per table" is added in the SQL migration.
+
+  @@index([tableId, createdAt])
+  @@index([leadWaiterId, status])
+}
+
+model VisitWaiter {
+  visitId      String   @db.Uuid
+  waiterId     String   @db.Uuid
+  assignedAt   DateTime @default(now())
+  assignedById String   @db.Uuid
+
+  visit      Visit     @relation(fields: [visitId], references: [id], onDelete: Restrict)
+  waiter     StaffUser @relation("VisitWaiterUser", fields: [waiterId], references: [id], onDelete: Restrict)
+  assignedBy StaffUser @relation("VisitWaiterAssigner", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@id([visitId, waiterId])
+  @@index([waiterId, visitId])
+}
+
+model VisitWaiterEvent {
+  id          String            @id @default(uuid()) @db.Uuid
+  visitId     String            @db.Uuid
+  waiterId    String            @db.Uuid
+  action      VisitWaiterAction
+  changedById String            @db.Uuid
+  createdAt   DateTime          @default(now())
+
+  visit     Visit     @relation(fields: [visitId], references: [id], onDelete: Restrict)
+  waiter    StaffUser @relation("VisitEventWaiter", fields: [waiterId], references: [id], onDelete: Restrict)
+  changedBy StaffUser @relation("VisitEventChanger", fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([visitId, createdAt])
+}
+
+// ---------- Orders ----------
+
+model Order {
+  id                      String      @id @default(uuid()) @db.Uuid
+  visitId                 String      @db.Uuid
+  source                  OrderSource
+  createdById             String?     @db.Uuid
+  status                  OrderStatus @default(NEW)
+  trackingTokenHash       String      @unique
+  submittedAt             DateTime    @default(now())
+  acceptedAt              DateTime?
+  initialEstimatedServeAt DateTime?
+  estimatedServeAt        DateTime?
+  delayNotedAt            DateTime?
+  delayNote               String?
+  readyAt                 DateTime?
+  servedAt                DateTime?
+  cancelledAt             DateTime?
+  cancelledById           String?     @db.Uuid
+  // One free-text field per order (<= 200 characters); does not affect the price; not a dish modifier.
+  comment                 String?
+  // Short explanation for the guest on cancellation; separate from the internal reason in OrderStatusEvent.reason.
+  guestCancelNote         String?
+  // Client idempotency key: a "Try again" retry does not create a duplicate order.
+  idempotencyKey          String?     @unique
+  createdAt               DateTime    @default(now())
+  updatedAt               DateTime    @updatedAt
+
+  visit       Visit              @relation(fields: [visitId], references: [id], onDelete: Restrict)
+  createdBy   StaffUser?         @relation("OrderCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  cancelledBy StaffUser?         @relation("OrderCanceller", fields: [cancelledById], references: [id], onDelete: Restrict)
+  items       OrderItem[]
+  events      OrderStatusEvent[]
+
+  @@index([visitId, status, submittedAt])
+  @@index([status, estimatedServeAt])
+}
+
+model OrderStatusEvent {
+  id          String       @id @default(uuid()) @db.Uuid
+  orderId     String       @db.Uuid
+  fromStatus  OrderStatus?
+  toStatus    OrderStatus
+  reason      String?
+  changedById String?      @db.Uuid
+  createdAt   DateTime     @default(now())
+
+  order     Order      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  changedBy StaffUser? @relation(fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([orderId, createdAt])
+}
+
+model OrderItem {
+  id             String  @id @default(uuid()) @db.Uuid
+  orderId        String  @db.Uuid
+  menuItemId     String  @db.Uuid
+  nameSnapshot   String
+  nameEnSnapshot String?
+  unitPriceKop   Int
+  quantity       Int
+
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+}
+
+// ---------- Requests and payment ----------
+
+model ServiceRequest {
+  id                String                 @id @default(uuid()) @db.Uuid
+  tableId           String                 @db.Uuid
+  visitId           String?                @db.Uuid
+  type              ServiceRequestType
+  status            ServiceRequestStatus   @default(OPEN)
+  // reason is for CALL_WAITER only; paymentPreference is for REQUEST_BILL only (CHECK in the migration).
+  reason            ServiceRequestReason?
+  paymentPreference BillPaymentPreference?
+  resolvedById      String?                @db.Uuid
+  resolvedAt        DateTime?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  // The partial unique index "one OPEN request per type per table" is added in the SQL migration.
+
+  table      DiningTable @relation(fields: [tableId], references: [id], onDelete: Restrict)
+  visit      Visit?      @relation(fields: [visitId], references: [id], onDelete: Restrict)
+  resolvedBy StaffUser?  @relation(fields: [resolvedById], references: [id], onDelete: Restrict)
+
+  @@index([tableId, status])
+  @@index([visitId, status])
+}
+
+model Payment {
+  id            String        @id @default(uuid()) @db.Uuid
+  visitId       String        @unique @db.Uuid
+  amountKop     Int
+  status        PaymentStatus @default(SUCCEEDED)
+  method        PaymentMethod @default(TEST)
+  paidAt        DateTime      @default(now())
+  performedById String        @db.Uuid
+
+  visit       Visit     @relation(fields: [visitId], references: [id], onDelete: Restrict)
+  performedBy StaffUser @relation(fields: [performedById], references: [id], onDelete: Restrict)
+}

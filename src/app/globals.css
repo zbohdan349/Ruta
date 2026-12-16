@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+/* Design tokens. Source of truth: outputs/DESIGN_THEME.md (Penpot token set "ruta"). */
+:root {
+  /* Surfaces and text */
+  --background: #fce9e8;
+  --surface: #ffffff;
+  --surface-soft: #fff8f7;
+  --primary: #f49b9f;
+  --primary-strong: #8e4a54;
+  --text: #242126;
+  --text-muted: #6b5d62;
+  --border: #e9d8d8;
+  --border-control: #9a858b;
+
+  /* Status pairs (background / text) */
+  --info-bg: #eaf2fb;
+  --info-text: #1f5f9e;
+  --success-bg: #e2f3ea;
+  --success-text: #275d42;
+  --warning-bg: #fff0da;
+  --warning-text: #75501c;
+  --danger-bg: #fbe5e6;
+  --danger-text: #8c3039;
+  --delay-bg: #fbe5e6;
+  --delay-text: #8c3039;
+  --occupied-bg: #f6cdd5;
+  --occupied-text: #7d3445;
+  --occupied-accent: #b85e73;
+  --unavailable-bg: #e8e8ec;
+  --unavailable-text: #4e4b52;
+
+  /* Staff sidebar */
+  --sidebar: #242126;
+  --sidebar-text: #fce9e8;
+  --sidebar-hover: #3d2930;
+
+  /* Radius scale */
+  --radius-field: 16px;
+  --radius-card: 24px;
+  --radius-sheet: 32px;
+  --radius-small: 8px;
+
+  /* Type scale (px): 12 captions only, 14, 16, 18, 24, 28 phone heading only, 32, 40 */
+  --text-caption: 12px;
+  --text-small: 14px;
+  --text-body: 16px;
+  --text-card: 18px;
+  --text-title-phone: 28px;
+  --text-title: 32px;
+  --text-display: 40px;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--text);
+  --color-surface: var(--surface);
+  --color-surface-soft: var(--surface-soft);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-text-muted: var(--text-muted);
+  --color-border: var(--border);
+  --color-border-control: var(--border-control);
+  --color-info-bg: var(--info-bg);
+  --color-info-text: var(--info-text);
+  --color-success-bg: var(--success-bg);
+  --color-success-text: var(--success-text);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-text: var(--warning-text);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-text: var(--danger-text);
+  --color-delay-bg: var(--delay-bg);
+  --color-delay-text: var(--delay-text);
+  --color-occupied-bg: var(--occupied-bg);
+  --color-occupied-text: var(--occupied-text);
+  --color-occupied-accent: var(--occupied-accent);
+  --color-unavailable-bg: var(--unavailable-bg);
+  --color-unavailable-text: var(--unavailable-text);
+  --radius-field: var(--radius-field);
+  --radius-card: var(--radius-card);
+  --radius-sheet: var(--radius-sheet);
+  --radius-small: var(--radius-small);
+  --font-sans: var(--font-inter), Inter, Arial, Helvetica, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--text); font-family: var(--font-inter), Inter, Arial, Helvetica, sans-serif; font-size: var(--text-body); line-height: 1.5; }
+a { color: inherit; text-decoration: none; }
+button, input, textarea, select { font: inherit; }
+.page { width: min(1120px, calc(100% - 32px)); margin-inline: auto; padding-block: 32px 80px; }
+.surface { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: 0 8px 28px #8e4a5410; }
+.eyebrow { color: var(--primary-strong); font-size: var(--text-small); font-weight: 700; }
+.muted { color: var(--text-muted); }
+.button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 8px; padding: 10px 18px; border-radius: var(--radius-field); border: 1px solid transparent; font-size: var(--text-small); font-weight: 700; cursor: pointer; }
+.button-primary { background: var(--primary); color: var(--text); }
+.button-secondary { background: var(--surface); border-color: var(--primary-strong); color: var(--primary-strong); }
+.button-ghost { background: transparent; color: var(--primary-strong); }
+.button-icon { width: 44px; padding: 10px; }
+.button-default { min-width: 44px; }
+.button:disabled { background: var(--unavailable-bg); color: var(--unavailable-text); cursor: not-allowed; }
+.button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--primary-strong); outline-offset: 3px; }
+.field { min-height: 44px; width: 100%; padding: 10px 16px; background: var(--surface); color: var(--text); border: 1px solid var(--border-control); border-radius: var(--radius-field); }
+.chip { display: inline-flex; min-height: 44px; align-items: center; padding: 0 16px; border-radius: 9999px; background: var(--surface); border: 1px solid var(--border-control); font-size: var(--text-small); font-weight: 700; }
+.chip[aria-pressed="true"], .chip-active { background: #3d2930; border-color: #3d2930; color: #ffffff; }
+.badge { display: inline-flex; align-items: center; min-height: 26px; padding: 0 12px; border-radius: 9999px; font-size: var(--text-caption); font-weight: 700; }
+.badge-info { background: var(--info-bg); color: var(--info-text); }
+.badge-success { background: var(--success-bg); color: var(--success-text); }
+.badge-warning { background: var(--warning-bg); color: var(--warning-text); }
+.badge-danger { background: var(--danger-bg); color: var(--danger-text); }
+.badge-delay { background: var(--delay-bg); color: var(--delay-text); }
+.badge-occupied { background: var(--occupied-bg); color: var(--occupied-text); }
+.badge-unavailable { background: var(--unavailable-bg); color: var(--unavailable-text); }
+.staff-shell { min-height: 100vh; }
+.staff-sidebar { background: var(--sidebar); color: #ffffff; padding: 28px 14px; }
+.staff-brand { display: block; font-size: var(--text-title); font-weight: 700; margin: 0 14px 26px; }
+.staff-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.staff-link { display: flex; align-items: center; gap: 10px; min-height: 44px; border-radius: var(--radius-field); padding: 10px 14px; color: var(--sidebar-text); font-size: var(--text-small); font-weight: 700; }
+.staff-link:hover { background: var(--sidebar-hover); }
+.staff-link[aria-current="page"] { background: var(--primary); color: var(--text); }
+.staff-main { min-width: 0; }
+.placeholder { padding: 28px; }
+.placeholder h1 { margin: 8px 0 12px; font-size: var(--text-title-phone); font-weight: 700; line-height: 1.25; }
+.placeholder p { max-width: 64ch; line-height: 1.6; }
+.section-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+@media (min-width: 1024px) { .staff-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); } .staff-sidebar { min-height: 100vh; } .staff-nav { display: grid; } .placeholder h1 { font-size: var(--text-title); line-height: 1.25; } }
